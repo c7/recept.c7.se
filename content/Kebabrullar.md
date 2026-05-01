@@ -18,7 +18,7 @@ _**4** portioner_
 - :salt: **1 tsk** salt
 - :black_circle: **1/2 msk** svartpeppar
 - :herb: **1/2 msk** spiskummin
-- :herb: **1/2 msk** paprikapulver (rökt)
+- :herb: **1/2 msk** paprikapulver _(rökt)_
 - :herb: **1/2 msk** cayennepeppar
 
 ### Sås
@@ -41,17 +41,15 @@ _**4** portioner_
 
 ## Gör så här
 
-### Kebabspetten
-
 1. Sätt ugnen på **200°C**.
 2. Lägg nötfärsen i en skål.
 3. Hacka gula löken, **4 klyftor** vitlök och paprikan fint.
 4. Blanda löken och paprikan ordentligt med färsen.
-5. Rör ner alla kryddorna i färsblandningen 
+5. Rör ner alla kryddorna i färsblandningen.
     _(jag brukar först hälla upp alla kryddorna i en liten skål)_
 6. Platta ut färsröran i en ugnsform eller djup ugnsplåt.
 7. Strecka färsen med en stekspade i **~2cm** breda "strimlor"
-8. Låt stå i ugnen (**200 grader**) i ca **25-30 minuter**
+8. Låt stå i ugnen (**200 grader**) i ca **25-30 minuter**.
 
 ### Sås
 
