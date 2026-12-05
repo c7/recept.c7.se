@@ -198,7 +198,7 @@ func TestHTTP(t *testing.T) {
 		{"/favicon.ico", http.StatusOK},
 		{"/favicon.svg", http.StatusOK},
 		{"/apple-touch-icon.png", http.StatusOK},
-		{"/sw.js", http.StatusOK},
+		{"/sw.js", http.StatusNotFound},
 		{"/saknas.md", http.StatusNotFound},
 		{"/x/Det-fantastiska-brödet.md", http.StatusNotFound},
 		{"/saknas.txt", http.StatusNotFound},
@@ -291,10 +291,6 @@ func TestEmbeddedContent(t *testing.T) {
 
 func TestCacheHeaders(t *testing.T) {
 	app := fixtureApp(t)
-
-	if got, want := get(t, app, "/sw.js").Header().Get("Cache-Control"), "no-cache"; got != want {
-		t.Fatalf("Cache-Control = %q, want %q", got, want)
-	}
 
 	if got, want := get(t, app, "/favicon.svg").Header().Get("Cache-Control"), "public, max-age=86400"; got != want {
 		t.Fatalf("Cache-Control = %q, want %q", got, want)
