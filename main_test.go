@@ -141,6 +141,29 @@ func TestIndex(t *testing.T) {
 	}
 }
 
+func TestBrandColors(t *testing.T) {
+	body := get(t, fixtureApp(t), "/").Body.String()
+	for _, want := range []string{
+		`content="#7CAF3C"`,
+		`media="(prefers-color-scheme: dark) and (min-width: 600px)"`,
+		`@media (prefers-color-scheme: dark) and (min-width: 600px)`,
+		`--link: #7caf3c;`,
+		`--link: #a8d46a;`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("index body does not contain %q", want)
+		}
+	}
+
+	icon, err := fs.ReadFile(staticAssets, "static/favicon.svg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(icon), `fill="#7caf3c"`) {
+		t.Error("favicon does not use the brand green")
+	}
+}
+
 func TestRecipe(t *testing.T) {
 	w := get(t, fixtureApp(t), "/Det-fantastiska-brödet.md")
 
