@@ -1,0 +1,114 @@
+{
+  "Chokladbollar.md": {
+    "Beskrivning": "Klassiskt recept på chokladbollar, med flingsalt.",
+    "Taggar": [
+      "choklad"
+    ],
+    "Titel": "Chokladbollar"
+  },
+  "Det-fantastiska-brödet.md": {
+    "Beskrivning": "Det här receptet kommer från Anna Bergenström",
+    "Taggar": [
+      "bröd"
+    ],
+    "Titel": "Det fantastiska brödet"
+  },
+  "Enkel-pastagratäng.md": {
+    "Beskrivning": null,
+    "Taggar": [
+      "pasta"
+    ],
+    "Titel": "Enkel pastagratäng"
+  },
+  "Fläskpannkaka.md": {
+    "Beskrivning": "Fläskpannkaka, den fenomenala klassikern som alla gillar. Pannkakssmeten fyller du med knaprigt fläskkött eller bacon som ger härlig sälta till den mjuka ugnspannkakan och ett fint tuggmotstånd. Bryt gärna av med lite lingonsylt vid servering.",
+    "Länk": "https://www.ica.se/recept/flaskpannkaka-712880/",
+    "Taggar": [
+      "fläsk"
+    ],
+    "Titel": "Fläskpannkaka"
+  },
+  "Husmors-räddning.md": {
+    "Taggar": [
+      "köttfärs",
+      "purjolök",
+      "pasta",
+      "snabbmakaroner"
+    ],
+    "Titel": "Husmors räddning"
+  },
+  "Kanelbullar.md": {
+    "Beskrivning": "Baka goda och saftiga kanelbullar med detta perfekta kanelbullerecept.",
+    "Taggar": [
+      "sötbröd"
+    ],
+    "Titel": "Kanelbullar"
+  },
+  "Kebabrullar.md": {
+    "Beskrivning": "Hemlagad kebab med sallad och vitlökssås i libabröd",
+    "Taggar": [
+      "kött",
+      "bröd",
+      "sallad"
+    ],
+    "Titel": "Kebabrullar"
+  },
+  "Krämig-potatis-och-purjolökssoppa.md": {
+    "Beskrivning": "Krämig potatis- och purjolökssoppa är en riktig höjdarsoppa. Smaksätt gärna soppan med stekt nötfärs och servera gärna med bröd.",
+    "Taggar": [
+      "soppa"
+    ],
+    "Titel": "Krämig potatis- och purjolökssoppa"
+  },
+  "Kycklingenchiladas.md": {
+    "Taggar": [
+      "kyckling"
+    ],
+    "Titel": "Kycklingenchiladas"
+  },
+  "Omelett-i-mikron.md": {
+    "Beskrivning": "Supersnabb omelett i mikron är en klassisk omelett du inte kan misslyckas med.",
+    "Taggar": [
+      "ägg"
+    ],
+    "Titel": "Omelett i mikron"
+  },
+  "Pastasallad-med-kyckling-och-pesto.md": {
+    "Beskrivning": "Kall kyckling med kokt pasta smaksatt med pestosås blir enkel och god pastasallad.",
+    "Länk": "https://receptfavoriter.se/recept/pastasallad-med-kyckling-och-pesto.html",
+    "Taggar": [
+      "pasta",
+      "kyckling"
+    ],
+    "Titel": "Pastasallad med kyckling och pesto"
+  },
+  "Skolans-ost-och-skinksås.md": {
+    "Beskrivning": "Den krämiga ost- och skinksåsen som serverades i skolan var mångas favorit.",
+    "Olistad": true,
+    "Taggar": [
+      "ost",
+      "skinka",
+      "sås"
+    ],
+    "Titel": "Skolans ost- och skinksås"
+  },
+  "Tism-chow.md": {
+    "Beskrivning": null,
+    "Taggar": null,
+    "Titel": "Tism chow"
+  },
+  "Tommys-köttfärssås.md": {
+    "Beskrivning": "Tommy Myllymäkis recept på köttfärssås med vitt vin, champinjoner och färska tomater.",
+    "Länk": "https://www.koket.se/mitt-kok/tommy-myllymaki/tommy-myllymakis-kottfarssas",
+    "Taggar": [
+      "kött"
+    ],
+    "Titel": "Tommys köttfärssås"
+  },
+  "Torsk-och-wokgrönsaker-i-ugn.md": {
+    "Taggar": [
+      "fisk"
+    ],
+    "Titel": "Torsk och wokgrönsaker i ugn"
+  }
+}
