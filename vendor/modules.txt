@@ -2,20 +2,8 @@
 ## explicit; go 1.19
 github.com/yuin/goldmark
 github.com/yuin/goldmark/ast
-github.com/yuin/goldmark/extension/ast
 github.com/yuin/goldmark/parser
 github.com/yuin/goldmark/renderer
 github.com/yuin/goldmark/renderer/html
 github.com/yuin/goldmark/text
 github.com/yuin/goldmark/util
-# github.com/yuin/goldmark-emoji v1.0.4
-## explicit; go 1.15
-github.com/yuin/goldmark-emoji
-github.com/yuin/goldmark-emoji/ast
-github.com/yuin/goldmark-emoji/definition
-# github.com/yuin/goldmark-meta v1.1.0
-## explicit; go 1.17
-github.com/yuin/goldmark-meta
-# gopkg.in/yaml.v2 v2.3.0
-## explicit
-gopkg.in/yaml.v2
