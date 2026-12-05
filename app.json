@@ -2,11 +2,12 @@
   "healthchecks": {
     "web": [
         {
-            "type":        "startup",
+            "type":        "readiness",
             "name":        "web check",
             "description": "Checking if the app responds to the / endpoint",
             "path":        "/",
-            "attempts": 3
+            "content":     "Recept",
+            "attempts":    3
         }
     ]
   }
