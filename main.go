@@ -2,29 +2,34 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"embed"
+	"errors"
 	"fmt"
 	"html/template"
 	"io/fs"
 	"net/http"
 	"os"
+	"os/signal"
 	"slices"
 	"strings"
+	"syscall"
+	"time"
 
-	goldmark "github.com/yuin/goldmark"
-	emoji "github.com/yuin/goldmark-emoji"
-	meta "github.com/yuin/goldmark-meta"
-	parser "github.com/yuin/goldmark/parser"
+	"github.com/c7/recept.c7.se/internal/markdown"
 )
 
 //go:embed all:content
 var content embed.FS
 
+//go:embed static
+var staticAssets embed.FS
+
 const defaultPort = "8284"
 
 func main() {
 	if err := run(getPort(os.Getenv)); err != nil {
-		fmt.Println("Error", err)
+		fmt.Fprintln(os.Stderr, "Error:", err)
 		os.Exit(1)
 	}
 }
@@ -43,45 +48,65 @@ func run(port string) error {
 		return err
 	}
 
-	fmt.Printf("Listening on http://0.0.0.0:%s\n", port)
+	server := &http.Server{
+		Addr:              ":" + port,
+		Handler:           app,
+		ReadHeaderTimeout: 5 * time.Second,
+	}
 
-	return http.ListenAndServe(":"+port, app)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	errs := make(chan error, 1)
+	go func() {
+		fmt.Fprintf(os.Stderr, "Listening on http://0.0.0.0:%s\n", port)
+		errs <- server.ListenAndServe()
+	}()
+
+	select {
+	case err := <-errs:
+		if errors.Is(err, http.ErrServerClosed) {
+			return nil
+		}
+		return err
+	case <-ctx.Done():
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := server.Shutdown(shutdownCtx); err != nil {
+			return err
+		}
+		err = <-errs
+		if errors.Is(err, http.ErrServerClosed) {
+			return nil
+		}
+		return err
+	}
 }
 
 func parseRecipes(contentFS fs.FS) ([]Recipe, error) {
 	recipes := []Recipe{}
 
-	markdown := goldmark.New(
-		goldmark.WithParserOptions(
-			parser.WithAutoHeadingID(),
-		),
-		goldmark.WithExtensions(
-			meta.Meta,
-			emoji.Emoji,
-		),
-	)
-
 	return recipes, fs.WalkDir(contentFS, ".",
 		func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+
 			if d.Type().IsRegular() && strings.HasSuffix(path, ".md") {
-				source, err := content.ReadFile("content/" + path)
+				source, err := fs.ReadFile(contentFS, path)
 				if err != nil {
 					return err
 				}
 
-				var buf bytes.Buffer
-
-				ctx := parser.NewContext()
-				pwc := parser.WithContext(ctx)
-
-				if err := markdown.Convert(source, &buf, pwc); err != nil {
+				doc, err := markdown.Parse(source)
+				if err != nil {
 					return err
 				}
 
 				recipes = append(recipes, Recipe{
 					Path: path,
-					Data: template.HTML(buf.Bytes()),
-					Meta: meta.Get(ctx),
+					Data: template.HTML(doc.HTML),
+					Meta: doc.Meta,
 				})
 			}
 
@@ -94,11 +119,15 @@ type Recipe struct {
 	Path string
 	Meta map[string]any
 	Data template.HTML
-	List bool
 }
 
 func parseApp() (*App, error) {
 	contentFS, err := fs.Sub(content, "content")
+	if err != nil {
+		return nil, err
+	}
+
+	staticFS, err := fs.Sub(staticAssets, "static")
 	if err != nil {
 		return nil, err
 	}
@@ -108,149 +137,225 @@ func parseApp() (*App, error) {
 		return nil, err
 	}
 
-	return NewApp(recipes, contentFS), nil
+	return NewApp(recipes, contentFS, staticFS), nil
 }
 
-func NewApp(recipes []Recipe, contentFS fs.FS) *App {
-	return &App{
-		recipes: recipes,
-		content: http.StripPrefix("/content/", http.FileServer(http.FS(contentFS))),
+func NewApp(recipes []Recipe, contentFS, staticFS fs.FS) *App {
+	byPath := make(map[string]Recipe, len(recipes))
+	for _, recipe := range recipes {
+		byPath[recipe.Path] = recipe
 	}
+
+	return &App{
+		recipes: byPath,
+		content: http.StripPrefix("/content/", http.FileServer(http.FS(contentFS))),
+		static:  withCacheHeaders(http.FileServer(http.FS(staticFS))),
+	}
+}
+
+func withCacheHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/sw.js" {
+			w.Header().Set("Cache-Control", "no-cache")
+		} else {
+			w.Header().Set("Cache-Control", "public, max-age=86400")
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 type App struct {
-	recipes []Recipe
+	recipes map[string]Recipe
 	content http.Handler
+	static  http.Handler
 }
 
 func (app *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	switch r.URL.Path {
-	case "/":
+	switch {
+	case r.URL.Path == "/":
 		app.index(w, r)
-	case "/favicon.ico":
+	case strings.HasPrefix(r.URL.Path, "/content/"):
+		app.content.ServeHTTP(w, r)
+	case strings.HasSuffix(r.URL.Path, ".md"):
+		app.recipe(w, r)
 	default:
-		if strings.HasSuffix(r.URL.Path, ".md") {
-			app.recipe(w, r)
-		} else {
-			app.content.ServeHTTP(w, r)
-		}
+		app.static.ServeHTTP(w, r)
 	}
+}
+
+func render(w http.ResponseWriter, name string, data page) {
+	var buf bytes.Buffer
+	if err := views.ExecuteTemplate(&buf, name, data); err != nil {
+		http.Error(w, "template error", http.StatusInternalServerError)
+		return
+	}
+
+	buf.WriteTo(w)
 }
 
 func (app *App) index(w http.ResponseWriter, _ *http.Request) {
 	listed := slices.Collect(func(yield func(Recipe) bool) {
-		for _, r := range app.recipes {
-			if unlisted, ok := r.Meta["Olistad"].(bool); ok && unlisted {
+		for _, recipe := range app.recipes {
+			if unlisted, ok := recipe.Meta["Olistad"].(bool); ok && unlisted {
 				continue
 			}
 
-			if !yield(r) {
+			if !yield(recipe) {
 				return
 			}
 		}
 	})
 
-	index.ExecuteTemplate(w, "index", listed)
+	slices.SortFunc(listed, func(a, b Recipe) int {
+		return strings.Compare(a.Path, b.Path)
+	})
+
+	render(w, "index", page{Recipes: listed})
 }
 
 func (app *App) recipe(w http.ResponseWriter, r *http.Request) {
-	for i := range app.recipes {
-		if strings.Contains(r.URL.Path, app.recipes[i].Path) {
-			recept.ExecuteTemplate(w, "recept", app.recipes[i])
-			return
-		}
+	recipe, ok := app.recipes[strings.TrimPrefix(r.URL.Path, "/")]
+	if !ok {
+		http.NotFound(w, r)
+		return
 	}
+
+	render(w, "recept", page{
+		Title:       titleOf(recipe.Meta),
+		Description: stringOf(recipe.Meta, "Beskrivning"),
+		Image:       stringOf(recipe.Meta, "Bild"),
+		Recipe:      recipe,
+	})
 }
 
-var index = template.Must(template.New("index").Parse(`<!DOCTYPE html>
-<html>
-	<head>
-		<title>Recept</title>
-		<style>	
-			h1 { margin: 0.6em 0; line-height: 1; }
-			h2 { margin-top: 1em; margin-bottom: 0; }
-			a:link { color: #7CAF3C; }
-			a:visited { color: #7CAF3C; }
-			a:hover { color: #000000; }
-			a:active { color: #7CAF3C; }
-			
-			ul {
-				list-style: none;
-				padding-left: 0;
-				margin-top: 0;
-			}
+func titleOf(meta map[string]any) string {
+	return stringOf(meta, "Titel")
+}
 
-			body {
-				font-size: clamp(32px, 4.6dvw, 52px);
-				font-family: sans-serif;
-			}
+func stringOf(meta map[string]any, key string) string {
+	value, _ := meta[key].(string)
+	return value
+}
 
-			main {
-				max-width: clamp(100px, 87dvw, 1140px);
-				margin: auto;
-				width: 95dvw;
-				display: flex;
-				flex-direction: column;
-			}
-		</style>
-	</head>
-	<body>
-		<main>
-			<h2>Recept</h2>
-			<ul>
-				{{- range . }}
-				<li><h1><a href="{{.Path}}">{{index .Meta "Titel"}}</a></h1></li>
-				{{- end }}
-			</ul>
-		</main>
-	</body>
-</html>`))
+type page struct {
+	Title       string
+	Description string
+	Image       string
+	Recipes     []Recipe
+	Recipe      Recipe
+}
 
-var recept = template.Must(template.New("recept").Parse(`<!DOCTYPE html>
-<html>
-	<head>
-		<title>Recept: {{ index .Meta "Titel" }}</title>
-		<meta name="description" content="{{ index .Meta "Beskrivning"}}">
-		<style>	
-			h1 { margin: 0.6em 0; line-height: 1; }
-			h2 { margin-top: 1em; margin-bottom: 0; }
-			h3 { margin-top: 0.5em; margin-bottom: -0.5em; }
-			a:link { color: #7CAF3C; }
-			a:visited { color: #7CAF3C; }
-			a:hover { color: #000000; }
-			a:active { color: #7CAF3C; }
-			ul { list-style-type: none; padding-inline-start: 0; }
-			ul, ol { margin-top: 1em; }
-			li { margin-bottom: 1em; }
-			li p { margin-top: 0; }
-			li::marker { font-weight: 900; }
-			img { width: 100%; }
-			em { font-weight: 300; }			
-			
-			body {
-				font-size: clamp(32px, 4.6dvw, 52px);
-				font-family: sans-serif;
+var views = template.Must(template.New("views").Parse(`{{define "head"}}<!DOCTYPE html>
+<html lang="sv">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<meta name="theme-color" content="#4E7A1E">
+	<meta name="color-scheme" content="light dark">
+	<meta name="apple-mobile-web-app-capable" content="yes">
+	<meta name="apple-mobile-web-app-title" content="Recept">
+	<meta name="description" content="{{.Description}}">
+	<meta property="og:type" content="website">
+	<meta property="og:title" content="{{if .Title}}Recept: {{.Title}}{{else}}Recept{{end}}">
+	<meta property="og:description" content="{{.Description}}">
+	{{- if .Image}}
+	<meta property="og:image" content="{{.Image}}">
+	{{- end}}
+	<title>{{if .Title}}Recept: {{.Title}}{{else}}Recept{{end}}</title>
+	<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+	<link rel="alternate icon" href="/favicon.ico" sizes="any">
+	<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+	<script>
+		if ('serviceWorker' in navigator) {
+			addEventListener('load', function () {
+				navigator.serviceWorker.register('/sw.js').catch(function () {});
+			});
+		}
+	</script>
+	<style>
+		:root {
+			color-scheme: light dark;
+			--bg: #ffffff;
+			--fg: #161616;
+			--link: #4e7a1e;
+			--link-hover: #000000;
+		}
+		@media (prefers-color-scheme: dark) {
+			:root {
+				--bg: #141414;
+				--fg: rgb(230, 230, 228);
+				--link: #a5d66b;
+				--link-hover: #ffffff;
 			}
+		}
+		*, *::before, *::after { box-sizing: border-box; }
+		body {
+			margin: 0;
+			padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+			background: var(--bg);
+			color: var(--fg);
+			font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+			font-size: clamp(32px, 4.6dvw, 52px);
+			line-height: 1.4;
+			overflow-wrap: break-word;
+			hyphens: auto;
+		}
+		main {
+			width: min(100%, 1140px);
+			margin-inline: auto;
+			padding: 0 1rem 3rem;
+		}
+		h1, h2, h3 { line-height: 1.1; font-weight: 600; }
+		h2 { font-size: 1.5em; margin: 1em 0 0; }
+		h3 { margin: 0.5em 0 -0.5em; }
+		a:link, a:visited { color: var(--link); text-decoration-thickness: 3px; }
+		a:hover { color: var(--link-hover); }
+		a:active { color: var(--link); }
+		:focus-visible { outline: 3px solid var(--link); outline-offset: 3px; }
+		.site-title { font-size: 1.5em; margin: 1em 0 0.6em; line-height: 1.1; }
+		.recipe-title { font-size: 2em; margin: 0.6em 0; line-height: 1.1; }
+		.recipes { list-style: none; padding: 0; margin: 0; }
+		.recipes li { margin-bottom: 0.6em; }
+		img { display: block; max-width: 100%; height: auto; }
+		ul, ol { margin-top: 1em; }
+		ul { list-style: none; padding-inline-start: 0; }
+		li { margin-bottom: 1em; }
+		li p { margin-top: 0; }
+		li::marker { font-weight: 900; }
+		em { font-weight: 300; }
+		strong { font-weight: 600; }
+		@media print {
+			.back { display: none !important; }
+			body { font-size: 12pt; }
+			main { padding: 0; }
+			li { break-inside: avoid; }
+		}
+	</style>
+</head>
+<body>{{end}}
 
-			main {
-				max-width: clamp(100px, 87dvw, 1140px);
- 				margin: auto;
- 				width: 95dvw;
- 				display: flex;
- 				flex-direction: column;
-			}
-		</style>
-	</head>
-	<body>
-		<main>
-			{{- if index .Meta "Titel" }}
-			<h2><a href="/">Recept</a></h2>
-			<h1>{{ index .Meta "Titel" }}</h1>
+{{define "index"}}{{template "head" .}}
+	<main>
+		<h1 class="site-title">Recept</h1>
+		<ul class="recipes">
+			{{- range .Recipes}}
+			<li><h2 class="recipe-title"><a href="{{.Path}}">{{index .Meta "Titel"}}</a></h2></li>
 			{{- end}}
-			{{- if index .Meta "Bild" }}
-			<img src="{{index .Meta "Bild" }}">
-			{{- end}}
-			{{ .Data }}
-		</main>
-	</body>
-</html>`))
+		</ul>
+	</main>
+</body>
+</html>{{end}}
+
+{{define "recept"}}{{template "head" .}}
+	<main>
+		<h2 class="site-title back"><a href="/">Recept</a></h2>
+		{{- if .Title}}
+		<h1 class="recipe-title">{{.Title}}</h1>
+		{{- end}}
+		{{- if .Image}}
+		<img src="{{.Image}}" alt="{{.Title}}" loading="lazy" decoding="async">
+		{{- end}}
+		{{.Recipe.Data}}
+	</main>
+</body>
+</html>{{end}}`))
