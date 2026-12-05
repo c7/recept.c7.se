@@ -250,7 +250,8 @@ var views = template.Must(template.New("views").Parse(`{{define "head"}}<!DOCTYP
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-	<meta name="theme-color" content="#4E7A1E">
+	<meta name="theme-color" content="#7CAF3C">
+	<meta name="theme-color" content="#161616" media="(prefers-color-scheme: dark) and (min-width: 600px)">
 	<meta name="color-scheme" content="light dark">
 	<meta name="apple-mobile-web-app-capable" content="yes">
 	<meta name="apple-mobile-web-app-title" content="Recept">
@@ -274,17 +275,18 @@ var views = template.Must(template.New("views").Parse(`{{define "head"}}<!DOCTYP
 	</script>
 	<style>
 		:root {
-			color-scheme: light dark;
+			color-scheme: light;
 			--bg: #ffffff;
 			--fg: #161616;
-			--link: #4e7a1e;
+			--link: #7caf3c;
 			--link-hover: #000000;
 		}
-		@media (prefers-color-scheme: dark) {
+		@media (prefers-color-scheme: dark) and (min-width: 600px) {
 			:root {
+				color-scheme: dark;
 				--bg: #141414;
 				--fg: rgb(230, 230, 228);
-				--link: #a5d66b;
+				--link: #a8d46a;
 				--link-hover: #ffffff;
 			}
 		}
@@ -295,10 +297,11 @@ var views = template.Must(template.New("views").Parse(`{{define "head"}}<!DOCTYP
 			background: var(--bg);
 			color: var(--fg);
 			font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-			font-size: clamp(32px, 4.6dvw, 52px);
+			/* Previously phones scaled a 980px layout viewport down; this is
+			   the equivalent on-screen size with a correct viewport meta. */
+			font-size: clamp(18px, 4.6dvw, 52px);
 			line-height: 1.4;
 			overflow-wrap: break-word;
-			hyphens: auto;
 		}
 		main {
 			width: min(100%, 1140px);
@@ -308,12 +311,12 @@ var views = template.Must(template.New("views").Parse(`{{define "head"}}<!DOCTYP
 		h1, h2, h3 { line-height: 1.1; font-weight: 600; }
 		h2 { font-size: 1.5em; margin: 1em 0 0; }
 		h3 { margin: 0.5em 0 -0.5em; }
-		a:link, a:visited { color: var(--link); text-decoration-thickness: 3px; }
+		a:link, a:visited { color: var(--link); text-decoration-thickness: clamp(1px, 0.03em, 3px); }
 		a:hover { color: var(--link-hover); }
 		a:active { color: var(--link); }
 		:focus-visible { outline: 3px solid var(--link); outline-offset: 3px; }
 		.site-title { font-size: 1.5em; margin: 1em 0 0.6em; line-height: 1.1; }
-		.recipe-title { font-size: 2em; margin: 0.6em 0; line-height: 1.1; }
+		.recipe-title { font-size: clamp(28px, 8.2dvw, 2em); margin: 0.6em 0; line-height: 1.1; }
 		.recipes { list-style: none; padding: 0; margin: 0; }
 		.recipes li { margin-bottom: 0.6em; }
 		img { display: block; max-width: 100%; height: auto; }
